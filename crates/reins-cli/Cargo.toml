@@ -1,0 +1,27 @@
+[package]
+name = "reins-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "reins"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+clap.workspace = true
+dirs.workspace = true
+notify.workspace = true
+reins-connectors = { path = "../reins-connectors" }
+reins-core = { path = "../reins-core" }
+reins-exporters = { path = "../reins-exporters" }
+reins-sanitize = { path = "../reins-sanitize" }
+reins-store = { path = "../reins-store" }
+reins-ui = { path = "../reins-ui" }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

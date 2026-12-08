@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Reins — Universal Agent Trajectory Workbench</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --surface: #121722;
+    --surface-2: #182030;
+    --border: #253046;
+    --text: #e6edf7;
+    --muted: #8b9bb4;
+    --accent: #6366f1;
+    --accent-soft: rgba(99, 102, 241, 0.16);
+    --green: #10b981;
+    --green-soft: rgba(16, 185, 129, 0.14);
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.15);
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.15);
+    --cyan: #06b6d4;
+    --cyan-soft: rgba(6, 182, 212, 0.15);
+    --purple: #a855f7;
+    --purple-soft: rgba(168, 85, 247, 0.15);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: var(--sans); font-size: 14px; line-height: 1.45;
+    height: 100%; overflow: hidden;
+  }
+
+  /* Layout */
+  .app { display: flex; flex-direction: column; height: 100vh; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 20px; background: var(--surface);
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: linear-gradient(135deg, #6366f1, #06b6d4);
+    display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 15px;
+    box-shadow: 0 2px 10px rgba(99,102,241,.35);
+  }
+  .brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+  .brand .sub { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+  .header-actions { display: flex; align-items: center; gap: 10px; }
+  .pill-live {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px; font-size: 12px;
+    background: var(--green-soft); color: var(--green); border: 1px solid rgba(16,185,129,.25);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+  button {
+    cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600;
+    border-radius: 8px; padding: 7px 14px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); transition: all .15s ease;
+  }
+  button:hover { border-color: #3d4f73; background: #1e293d; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #4f46e5; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .main {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden;
+    padding: 14px 20px; gap: 14px;
+  }
+
+  /* KPI Row */
+  .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; flex-shrink: 0; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; font-family: var(--mono); }
+
+  /* Breakdown Row */
+  .breakdowns { display: grid; grid-template-columns: 1fr 1fr 1fr 1.15fr; gap: 12px; flex-shrink: 0; }
+  .card-title { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 8px 0; text-transform: uppercase; letter-spacing: .04em; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
+  .bar-label { width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); }
+  .bar-track { flex: 1; height: 7px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 99px; background: var(--accent); }
+  .bar-num { width: 52px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  /* Split Explorer */
+  .split { flex: 1; display: grid; grid-template-columns: 440px 1fr; gap: 14px; min-height: 0; }
+  .panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .panel-header {
+    padding: 10px 12px; border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 8px; background: rgba(24,32,48,.5);
+  }
+  .filters { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px; }
+  .curate-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .btn-sm { padding: 4px 9px; font-size: 11px; border-radius: 6px; }
+  .btn-approve.active { background: var(--green-soft); border-color: var(--green); color: var(--green); }
+  .btn-reject.active { background: var(--red-soft); border-color: var(--red); color: var(--red); }
+  input[type="text"], input[type="search"], select {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 6px 9px; font-size: 12px; font-family: inherit; width: 100%;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+
+  .session-list { flex: 1; overflow-y: auto; }
+  .sess-item {
+    padding: 11px 13px; border-bottom: 1px solid rgba(37,48,70,.6);
+    cursor: pointer; transition: background .12s;
+  }
+  .sess-item:hover { background: var(--surface-2); }
+  .sess-item.active { background: var(--accent-soft); border-left: 3px solid var(--accent); padding-left: 10px; }
+  .sess-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sess-title { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sess-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+
+  .badge {
+    display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; font-family: var(--mono);
+  }
+  .b-claude { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+  .b-antigravity { background: rgba(6, 182, 212, 0.16); color: #22d3ee; }
+  .b-opencode { background: rgba(168, 85, 247, 0.16); color: #c084fc; }
+  .b-open { background: var(--green-soft); color: var(--green); }
+  .b-prop { background: var(--amber-soft); color: var(--amber); }
+  .b-err { background: var(--red-soft); color: var(--red); }
+  .b-pass { background: var(--green-soft); color: var(--green); }
+  .b-neutral { background: var(--surface-2); color: var(--muted); }
+
+  /* Inspector */
+  .inspector-head {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 8px; background: rgba(24,32,48,.5);
+  }
+  .inspector-title-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    background: var(--bg); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+  }
+  .chip.active { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
+
+  .timeline { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .ev-card {
+    border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px;
+    background: var(--bg);
+  }
+  .ev-user { border-left: 3px solid var(--cyan); }
+  .ev-assistant { border-left: 3px solid var(--green); }
+  .ev-thinking { border-left: 3px solid var(--purple); background: rgba(168,85,247,.04); }
+  .ev-tool_call { border-left: 3px solid var(--accent); }
+  .ev-tool_result { border-left: 3px solid #64748b; }
+  .ev-tool_result.is-err { border-left: 3px solid var(--red); background: rgba(239,68,68,.06); }
+  .ev-compaction { border: 1px dashed var(--amber); background: var(--amber-soft); text-align: center; }
+
+  .ev-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; color: var(--muted); margin-bottom: 6px; font-family: var(--mono);
+  }
+  .ev-body {
+    white-space: pre-wrap; word-break: break-word; font-size: 12.5px; margin: 0;
+    max-height: 360px; overflow-y: auto;
+  }
+  .ev-body.mono { font-family: var(--mono); font-size: 12px; }
+  .redacted-tok {
+    background: var(--red-soft); color: #fca5a5; padding: 1px 5px;
+    border-radius: 4px; font-family: var(--mono); font-size: 11px; font-weight: 600;
+  }
+  details > summary { cursor: pointer; color: #c084fc; font-size: 12px; font-weight: 600; user-select: none; }
+
+  .empty {
+    flex: 1; display: grid; place-items: center; color: var(--muted);
+    text-align: center; padding: 24px;
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(5, 8, 14, 0.72);
+    display: none; place-items: center; z-index: 50;
+  }
+  .modal-backdrop.open { display: grid; }
+  .modal {
+    width: 480px; max-width: 94vw; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.55);
+  }
+  .modal h2 { margin: 0 0 12px 0; font-size: 16px; }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  .checkbox-row { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--muted); }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+  .toast {
+    position: fixed; bottom: 18px; right: 20px; padding: 10px 14px;
+    border-radius: 9px; background: var(--surface-2); border: 1px solid var(--accent);
+    color: var(--text); font-size: 13px; box-shadow: 0 8px 30px rgba(0,0,0,.45);
+    display: none; z-index: 60;
+  }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="logo">RN</div>
+      <div>
+        <h1>Reins Workbench</h1>
+        <div class="sub" id="dbPath">Loading local universal store...</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="pill-live"><span class="dot"></span> Local-Only (127.0.0.1)</span>
+      <button id="btnSync">⟳ Sync Now</button>
+      <button class="primary" id="btnOpenExport">⬇ Export Dataset</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <div class="kpis">
+      <div class="card">
+        <div class="kpi-label">Sessions</div>
+        <div class="kpi-val" id="kpiSessions">—</div>
+        <div class="kpi-sub" id="kpiHarnesses">— harnesses</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Canonical Events</div>
+        <div class="kpi-val" id="kpiEvents">—</div>
+        <div class="kpi-sub">Normalized IR steps</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Tool Calls</div>
+        <div class="kpi-val" id="kpiTools">—</div>
+        <div class="kpi-sub">Cross-harness actions</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Secrets Redacted</div>
+        <div class="kpi-val" style="color: var(--green)" id="kpiSecrets">—</div>
+        <div class="kpi-sub">Auto-scrubbed before store</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Token Volume</div>
+        <div class="kpi-val" id="kpiTokens">—</div>
+        <div class="kpi-sub" id="kpiTokenSplit">— in / — out</div>
+      </div>
+    </div>
+
+    <div class="breakdowns">
+      <div class="card">
+        <div class="card-title">By Harness</div>
+        <div id="barsHarness"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">By Provider &amp; Policy</div>
+        <div id="barsProvider"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Top Models</div>
+        <div id="barsModel"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Preflight Token Buckets &amp; Curation</div>
+        <div id="barsPreflight"></div>
+      </div>
+    </div>
+
+    <div class="split">
+      <!-- Left: Session List -->
+      <div class="panel">
+        <div class="panel-header">
+          <input type="search" id="searchBox" placeholder="Search title, model, workspace, branch, session ID..." />
+          <div class="filters">
+            <select id="filterHarness">
+              <option value="">All Harnesses</option>
+              <option value="claude_code">Claude Code</option>
+              <option value="antigravity">Antigravity</option>
+              <option value="opencode">OpenCode</option>
+              <option value="pi">Pi</option>
+              <option value="codex">Codex CLI</option>
+            </select>
+            <select id="filterPolicy">
+              <option value="">All Policies</option>
+              <option value="open_training">open_training</option>
+              <option value="task_and_eval_only">task_and_eval_only</option>
+            </select>
+            <select id="filterCuration">
+              <option value="">All Curation</option>
+              <option value="approved">Approved ✓</option>
+              <option value="unreviewed">Unreviewed</option>
+              <option value="rejected">Rejected ✕</option>
+            </select>
+            <select id="filterQuality">
+              <option value="0">Any Quality</option>
+              <option value="0.5">Q ≥ 0.50</option>
+              <option value="0.7">Q ≥ 0.70</option>
+              <option value="0.85">Q ≥ 0.85</option>
+            </select>
+          </div>
+        </div>
+        <div class="session-list" id="sessionList">
+          <div class="empty">Loading sessions...</div>
+        </div>
+      </div>
+
+      <!-- Right: Trajectory Inspector -->
+      <div class="panel">
+        <div class="inspector-head" id="inspectorHead" style="display:none">
+          <div class="inspector-title-row">
+            <div>
+              <strong id="inspTitle" style="font-size:14px"></strong>
+              <div id="inspSub" style="font-size:11px; color:var(--muted); font-family:var(--mono); margin-top:2px"></div>
+            </div>
+            <div id="inspBadges" style="display:flex; gap:6px; flex-wrap:wrap"></div>
+          </div>
+          <div class="curate-bar">
+            <button class="btn-sm btn-approve" id="btnApprove">✓ Approve</button>
+            <button class="btn-sm btn-reject" id="btnReject">✕ Reject</button>
+            <button class="btn-sm" id="btnUnreview">↺ Reset</button>
+            <input type="text" id="curateTags" placeholder="tags (comma separated, e.g. rust,bugfix)" style="max-width:230px;padding:4px 8px" />
+            <button class="btn-sm" id="btnSaveTags">Save Tags</button>
+          </div>
+          <div class="chips" id="eventFilterChips">
+            <span class="chip active" data-kind="all">All</span>
+            <span class="chip" data-kind="user">User</span>
+            <span class="chip" data-kind="assistant">Assistant</span>
+            <span class="chip" data-kind="thinking">Thinking</span>
+            <span class="chip" data-kind="tool_call">Tool Calls</span>
+            <span class="chip" data-kind="errors">Errors Only</span>
+          </div>
+        </div>
+        <div class="timeline" id="timeline">
+          <div class="empty">
+            <div>
+              <div style="font-size:15px; font-weight:600; color:var(--text); margin-bottom:4px">Select a session to inspect</div>
+              <div>View redacted turns, reasoning traces, tool calls, exit codes, and quality signals.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Export Modal -->
+<div class="modal-backdrop" id="exportModal">
+  <div class="modal">
+    <h2>Export Fine-Tuning Dataset</h2>
+    <div class="form-group">
+      <label>Export Format</label>
+      <select id="expFormat">
+        <option value="harbor">Harbor GRPO Task Bundles (Online RL — prompts &amp; verifiers only)</option>
+        <option value="sft">SFT JSONL (OpenAI Messages / ChatML for TRL &amp; Unsloth)</option>
+        <option value="dpo">DPO Preference Pairs JSONL (tool recoveries &amp; user corrections)</option>
+        <option value="universal">Universal Canonical IR JSONL (full redacted backup)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Output Path (file path, or directory for Harbor)</label>
+      <input type="text" id="expPath" value="./exports/harbor_tasks" />
+    </div>
+    <div class="form-group" style="display:grid; grid-template-columns:1fr 1fr; gap:8px">
+      <div>
+        <label>Harness Filter</label>
+        <select id="expHarness">
+          <option value="">All Harnesses</option>
+          <option value="claude_code">claude_code</option>
+          <option value="antigravity">antigravity</option>
+          <option value="opencode">opencode</option>
+          <option value="pi">pi</option>
+          <option value="codex">codex</option>
+        </select>
+      </div>
+      <div>
+        <label>Minimum Quality</label>
+        <select id="expQuality">
+          <option value="0">Any (0.0+)</option>
+          <option value="0.5">0.50+</option>
+          <option value="0.7">0.70+</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group" style="display:grid; grid-template-columns:1fr 1fr; gap:8px">
+      <div>
+        <label>Max Tool Output Chars (head+tail)</label>
+        <input type="text" id="expMaxToolChars" value="8000" />
+      </div>
+      <div>
+        <label>Leak-Free Val Split (0 = off, 0.15 = 15%)</label>
+        <input type="text" id="expValRatio" value="0.15" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="checkbox-row">
+        <input type="checkbox" id="expApprovedOnly" />
+        <span>Export <strong>Approved ✓</strong> curated sessions only.</span>
+      </label>
+    </div>
+    <div class="form-group">
+      <label class="checkbox-row">
+        <input type="checkbox" id="expIncludeProp" />
+        <span>Include proprietary-provider completions (for local-only SFT/DPO experiments; Harbor &amp; Universal always include all sessions safely).</span>
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button id="btnCancelExport">Cancel</button>
+      <button class="primary" id="btnRunExport">Run Export</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const state = {
+  sessions: [],
+  activeId: null,
+  activeSession: null,
+  eventFilter: 'all',
+};
+
+const fmtNum = (n) => Number(n || 0).toLocaleString();
+const fmtCompact = (n) => {
+  n = Number(n || 0);
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + 'k';
+  return String(n);
+};
+
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function highlightRedacted(str) {
+  return esc(str).replace(/\[REDACTED:[A-Z0-9_]+\]/g, (m) => `<span class="redacted-tok">${m}</span>`);
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => el.classList.remove('show'), 4200);
+}
+
+function harnessBadge(h) {
+  const cls = h === 'claude_code' ? 'b-claude' : h === 'antigravity' ? 'b-antigravity' : h === 'opencode' ? 'b-opencode' : 'b-neutral';
+  return `<span class="badge ${cls}">${esc(h)}</span>`;
+}
+
+function policyBadge(p) {
+  return p === 'open_training'
+    ? `<span class="badge b-open">open_training</span>`
+    : `<span class="badge b-prop">task_and_eval_only</span>`;
+}
+
+function renderBars(elId, rows, color) {
+  const el = document.getElementById(elId);
+  if (!rows || rows.length === 0) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:12px">No data yet. Click Sync Now.</div>';
+    return;
+  }
+  const max = Math.max(...rows.map(r => r.val), 1);
+  el.innerHTML = rows.slice(0, 5).map(r => `
+    <div class="bar-row">
+      <div class="bar-label" title="${esc(r.label)}">${esc(r.label)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.max(4, Math.round(r.val / max * 100))}%; background:${r.color || color}"></div></div>
+      <div class="bar-num">${fmtNum(r.val)}</div>
+    </div>
+  `).join('');
+}
+
+async function loadStats() {
+  const res = await fetch('/api/stats');
+  const data = await res.json();
+  document.getElementById('dbPath').textContent = data.db_path;
+  const s = data.stats;
+  document.getElementById('kpiSessions').textContent = fmtNum(s.total_sessions);
+  document.getElementById('kpiHarnesses').textContent = `${s.by_harness.length} active harnesses`;
+  document.getElementById('kpiEvents').textContent = fmtNum(s.total_events);
+  document.getElementById('kpiTools').textContent = fmtNum(s.total_tool_calls);
+  document.getElementById('kpiSecrets').textContent = fmtNum(s.total_secrets_redacted);
+  document.getElementById('kpiTokens').textContent = fmtCompact(s.total_input_tokens + s.total_output_tokens);
+  document.getElementById('kpiTokenSplit').textContent = `${fmtCompact(s.total_input_tokens)} in / ${fmtCompact(s.total_output_tokens)} out`;
+
+  renderBars('barsHarness', s.by_harness.map(([h, cnt]) => ({
+    label: h, val: cnt,
+    color: h === 'claude_code' ? '#f59e0b' : h === 'antigravity' ? '#06b6d4' : '#a855f7'
+  })));
+  renderBars('barsProvider', s.by_provider.map(([p, cnt, pol]) => ({
+    label: `${p}`, val: cnt,
+    color: pol === 'open_training' ? '#10b981' : '#f59e0b'
+  })));
+  renderBars('barsModel', s.by_model.map(([m, cnt]) => ({
+    label: m, val: cnt, color: '#6366f1'
+  })));
+  if (data.preflight) {
+    const pf = data.preflight;
+    renderBars('barsPreflight', [
+      { label: '<8k tok', val: pf.bucket_under_8k, color: '#10b981' },
+      { label: '8k–32k tok', val: pf.bucket_8k_32k, color: '#06b6d4' },
+      { label: '32k–65k tok', val: pf.bucket_32k_65k, color: '#f59e0b' },
+      { label: '>65k (risk)', val: pf.bucket_over_65k, color: '#ef4444' },
+      { label: `approved (${pf.approved_sessions}/${pf.total_sessions})`, val: pf.approved_sessions, color: '#a855f7' },
+    ]);
+  }
+}
+
+async function loadSessions() {
+  const params = new URLSearchParams();
+  const q = document.getElementById('searchBox').value.trim();
+  const h = document.getElementById('filterHarness').value;
+  const p = document.getElementById('filterPolicy').value;
+  const c = document.getElementById('filterCuration').value;
+  const mq = document.getElementById('filterQuality').value;
+  if (q) params.set('q', q);
+  if (h) params.set('harness', h);
+  if (p) params.set('policy', p);
+  if (c) params.set('curation', c);
+  if (mq && Number(mq) > 0) params.set('min_quality', mq);
+
+  const res = await fetch('/api/sessions?' + params.toString());
+  const data = await res.json();
+  state.sessions = data.sessions || [];
+  renderSessionList();
+}
+
+function renderSessionList() {
+  const list = document.getElementById('sessionList');
+  if (!state.sessions.length) {
+    list.innerHTML = '<div class="empty">No matching sessions.<br/>Adjust filters or click <strong>Sync Now</strong>.</div>';
+    return;
+  }
+  list.innerHTML = state.sessions.map(item => {
+    const s = item.session;
+    const g = item.signals || {};
+    const title = s.title || s.workspace_path || s.native_session_id;
+    const q = (g.quality_score ?? 0).toFixed(2);
+    const active = s.session_id === state.activeId ? 'active' : '';
+    return `
+      <div class="sess-item ${active}" data-id="${esc(s.session_id)}">
+        <div class="sess-top">
+          <div class="sess-title" title="${esc(title)}">${esc(title)}</div>
+          <span class="badge ${g.quality_score >= 0.7 ? 'b-pass' : 'b-neutral'}">Q ${q}</span>
+        </div>
+        <div class="sess-meta">
+          ${harnessBadge(s.harness)}
+          <span>${esc(s.model || 'unknown')}</span>
+          <span>• ${fmtNum(g.total_events || 0)} ev</span>
+          <span>• ${fmtNum(g.tool_calls || 0)} tools</span>
+          ${g.has_test_pass ? '<span class="badge b-pass">tests ✓</span>' : ''}
+          ${g.secrets_redacted > 0 ? `<span class="badge b-err">🔒 ${g.secrets_redacted}</span>` : ''}
+          ${item.curation && item.curation.status === 'approved' ? '<span class="badge b-pass">approved</span>' : ''}
+          ${item.curation && item.curation.status === 'rejected' ? '<span class="badge b-err">rejected</span>' : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  list.querySelectorAll('.sess-item').forEach(el => {
+    el.addEventListener('click', () => selectSession(el.dataset.id));
+  });
+}
+
+async function selectSession(id) {
+  state.activeId = id;
+  renderSessionList();
+  const tl = document.getElementById('timeline');
+  tl.innerHTML = '<div class="empty">Loading trajectory...</div>';
+
+  const res = await fetch('/api/sessions/' + encodeURIComponent(id));
+  const full = await res.json();
+  state.activeSession = full;
+
+  const s = full.session;
+  const g = full.signals || {};
+  document.getElementById('inspectorHead').style.display = 'flex';
+  document.getElementById('inspTitle').textContent = s.title || s.workspace_path || s.native_session_id;
+  document.getElementById('inspSub').textContent =
+    `${s.session_id}  |  model: ${s.model || 'unknown'}  |  branch: ${s.git_branch || '—'}  |  ${fmtNum(g.total_events || 0)} events`;
+  document.getElementById('inspBadges').innerHTML = `
+    ${harnessBadge(s.harness)}
+    ${policyBadge(s.training_policy)}
+    ${g.has_test_pass ? '<span class="badge b-pass">tests passed</span>' : ''}
+    ${g.tool_errors > 0 ? `<span class="badge b-err">${g.tool_errors} tool errors</span>` : ''}
+  `;
+  const cur = full.curation || { status: 'unreviewed', tags: [] };
+  document.getElementById('btnApprove').classList.toggle('active', cur.status === 'approved');
+  document.getElementById('btnReject').classList.toggle('active', cur.status === 'rejected');
+  document.getElementById('curateTags').value = (cur.tags || []).join(', ');
+  renderTimeline();
+}
+
+async function saveCuration(status) {
+  if (!state.activeId) return;
+  const tags = document.getElementById('curateTags').value
+    .split(',').map(t => t.trim()).filter(Boolean);
+  const res = await fetch('/api/sessions/' + encodeURIComponent(state.activeId) + '/curate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status, tags, notes: '' }),
+  });
+  if (res.ok) {
+    showToast(`Session marked ${status}`);
+    await Promise.all([loadStats(), loadSessions(), selectSession(state.activeId)]);
+  }
+}
+
+function renderTimeline() {
+  const tl = document.getElementById('timeline');
+  const full = state.activeSession;
+  if (!full) return;
+
+  const events = (full.events || []).filter(ev => {
+    const k = ev.payload.kind;
+    if (state.eventFilter === 'all') return true;
+    if (state.eventFilter === 'errors') return k === 'tool_result' && ev.payload.is_error;
+    if (state.eventFilter === 'tool_call') return k === 'tool_call' || k === 'tool_result';
+    return k === state.eventFilter;
+  });
+
+  if (!events.length) {
+    tl.innerHTML = '<div class="empty">No events match this filter.</div>';
+    return;
+  }
+
+  // Cap initial DOM render to 400 steps for buttery scrolling on huge sessions
+  const capped = events.slice(0, 400);
+  let html = capped.map(ev => {
+    const p = ev.payload;
+    const k = p.kind;
+    const ts = ev.timestamp ? ev.timestamp.replace('T', ' ').slice(0, 19) : '';
+    const side = ev.is_sidechain ? '<span class="badge b-neutral">sidechain</span>' : '';
+
+    if (k === 'thinking') {
+      return `
+        <div class="ev-card ev-thinking">
+          <div class="ev-head"><span>THINKING ${side}</span><span>${esc(ts)}</span></div>
+          <details>
+            <summary>Show reasoning trace (${p.content.length} chars)</summary>
+            <pre class="ev-body" style="margin-top:8px">${highlightRedacted(p.content)}</pre>
+          </details>
+        </div>
+      `;
+    }
+    if (k === 'tool_call') {
+      const argsStr = JSON.stringify(p.arguments, null, 2);
+      return `
+        <div class="ev-card ev-tool_call">
+          <div class="ev-head">
+            <span>TOOL CALL · <strong>${esc(p.tool_name)}</strong> <span class="badge b-neutral">${esc(p.canonical_kind)}</span> ${side}</span>
+            <span>${esc(ts)}</span>
+          </div>
+          <pre class="ev-body mono">${highlightRedacted(argsStr)}</pre>
+        </div>
+      `;
+    }
+    if (k === 'tool_result') {
+      const errCls = p.is_error ? 'is-err' : '';
+      const status = p.is_error
+        ? `<span class="badge b-err">ERROR${p.exit_code !== null ? ' exit ' + p.exit_code : ''}</span>`
+        : `<span class="badge b-pass">OK${p.exit_code !== null ? ' exit ' + p.exit_code : ''}</span>`;
+      return `
+        <div class="ev-card ev-tool_result ${errCls}">
+          <div class="ev-head"><span>TOOL RESULT ${status}</span><span>${esc(ts)}</span></div>
+          <pre class="ev-body mono">${highlightRedacted(p.output.slice(0, 4000))}${p.output.length > 4000 ? '\n… [truncated for display]' : ''}</pre>
+        </div>
+      `;
+    }
+    if (k === 'compaction') {
+      return `<div class="ev-card ev-compaction">⚡ Context Compaction Boundary ${p.summary ? '— ' + esc(p.summary.slice(0, 120)) : ''}</div>`;
+    }
+    const label = k.toUpperCase();
+    const content = p.content || '';
+    return `
+      <div class="ev-card ev-${k}">
+        <div class="ev-head"><span>${label} ${ev.model ? '· ' + esc(ev.model) : ''} ${side}</span><span>${esc(ts)}</span></div>
+        <pre class="ev-body">${highlightRedacted(content)}</pre>
+      </div>
+    `;
+  }).join('');
+
+  if (events.length > 400) {
+    html += `<div style="text-align:center;color:var(--muted);font-size:12px;padding:8px">Showing first 400 of ${events.length} events.</div>`;
+  }
+  tl.innerHTML = html;
+}
+
+// Event Listeners
+document.getElementById('eventFilterChips').addEventListener('click', (e) => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  document.querySelectorAll('#eventFilterChips .chip').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  state.eventFilter = chip.dataset.kind;
+  renderTimeline();
+});
+
+let searchTimer;
+document.getElementById('searchBox').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadSessions, 180);
+});
+['filterHarness', 'filterPolicy', 'filterCuration', 'filterQuality'].forEach(id => {
+  document.getElementById(id).addEventListener('change', loadSessions);
+});
+document.getElementById('btnApprove').addEventListener('click', () => saveCuration('approved'));
+document.getElementById('btnReject').addEventListener('click', () => saveCuration('rejected'));
+document.getElementById('btnUnreview').addEventListener('click', () => saveCuration('unreviewed'));
+document.getElementById('btnSaveTags').addEventListener('click', () => {
+  const cur = (state.activeSession && state.activeSession.curation && state.activeSession.curation.status) || 'unreviewed';
+  saveCuration(cur);
+});
+
+document.getElementById('btnSync').addEventListener('click', async () => {
+  const btn = document.getElementById('btnSync');
+  btn.disabled = true; btn.textContent = '⟳ Syncing...';
+  try {
+    const res = await fetch('/api/sync', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Sync failed');
+    showToast(`Synced ${data.sources_checked} sources: +${data.new_events} events, ${data.secrets_redacted} secrets redacted`);
+    await Promise.all([loadStats(), loadSessions()]);
+    if (state.activeId) await selectSession(state.activeId);
+  } catch (e) {
+    showToast('Sync error: ' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '⟳ Sync Now';
+  }
+});
+
+// Export Modal
+const modal = document.getElementById('exportModal');
+document.getElementById('btnOpenExport').addEventListener('click', () => modal.classList.add('open'));
+document.getElementById('btnCancelExport').addEventListener('click', () => modal.classList.remove('open'));
+document.getElementById('expFormat').addEventListener('change', (e) => {
+  const defaults = {
+    harbor: './exports/harbor_tasks',
+    sft: './exports/sft.jsonl',
+    dpo: './exports/dpo.jsonl',
+    universal: './exports/universal.jsonl',
+  };
+  document.getElementById('expPath').value = defaults[e.target.value] || './exports/out.jsonl';
+});
+document.getElementById('btnRunExport').addEventListener('click', async () => {
+  const btn = document.getElementById('btnRunExport');
+  btn.disabled = true; btn.textContent = 'Exporting...';
+  try {
+    const body = {
+      format: document.getElementById('expFormat').value,
+      output_path: document.getElementById('expPath').value,
+      harness: document.getElementById('expHarness').value || null,
+      provider: null,
+      min_quality: Number(document.getElementById('expQuality').value) || null,
+      include_proprietary: document.getElementById('expIncludeProp').checked,
+      approved_only: document.getElementById('expApprovedOnly').checked,
+      max_tool_output_chars: Number(document.getElementById('expMaxToolChars').value) || 8000,
+      val_ratio: Number(document.getElementById('expValRatio').value) || null,
+    };
+    const res = await fetch('/api/export', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Export failed');
+    modal.classList.remove('open');
+    const splitInfo = data.val_output_path ? ` (train: ${data.train_records}, val: ${data.val_records})` : '';
+    showToast(`Exported ${data.records_written} records${splitInfo} → ${data.output_path}`);
+  } catch (e) {
+    showToast('Export error: ' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Run Export';
+  }
+});
+
+// Initial load
+(async () => {
+  await Promise.all([loadStats(), loadSessions()]);
+})();
+</script>
+</body>
+</html>

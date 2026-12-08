@@ -1,0 +1,12 @@
+/target
+**/*.rs.bk
+*.pdb
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+exports/
+.test-run/
+.DS_Store
+.env
