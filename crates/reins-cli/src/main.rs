@@ -498,9 +498,16 @@ fn print_stats(store: &TraceStore, db_path: &Path) -> Result<()> {
     println!("Total events:     {}", s.total_events);
     println!("Total tool calls: {}", s.total_tool_calls);
     println!("Secrets redacted: {}", s.total_secrets_redacted);
+    let total_all = s.total_input_tokens
+        + s.total_cache_read_tokens
+        + s.total_cache_write_tokens
+        + s.total_output_tokens;
     println!(
-        "Total tokens:     {} input / {} output",
-        s.total_input_tokens, s.total_output_tokens
+        "Total tokens:     {} total ({} uncached in / {} cached / {} out)",
+        total_all,
+        s.total_input_tokens,
+        s.total_cache_read_tokens + s.total_cache_write_tokens,
+        s.total_output_tokens
     );
 
     println!("\nBy Harness:");

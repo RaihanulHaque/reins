@@ -319,6 +319,10 @@ pub struct SessionSignals {
     pub total_input_tokens: u64,
     pub total_output_tokens: u64,
     pub total_reasoning_tokens: u64,
+    #[serde(default)]
+    pub total_cache_read_tokens: u64,
+    #[serde(default)]
+    pub total_cache_write_tokens: u64,
     pub quality_score: f32,
 }
 

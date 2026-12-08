@@ -58,6 +58,8 @@ pub struct StoreStats {
     pub total_secrets_redacted: u64,
     pub total_input_tokens: u64,
     pub total_output_tokens: u64,
+    pub total_cache_read_tokens: u64,
+    pub total_cache_write_tokens: u64,
     pub by_harness: Vec<(String, u64, u64)>,
     pub by_provider: Vec<(String, u64, String)>,
     pub by_model: Vec<(String, u64)>,
@@ -147,6 +149,8 @@ impl TraceStore {
                 total_input_tokens     INTEGER NOT NULL,
                 total_output_tokens    INTEGER NOT NULL,
                 total_reasoning_tokens INTEGER NOT NULL,
+                total_cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+                total_cache_write_tokens INTEGER NOT NULL DEFAULT 0,
                 quality_score          REAL NOT NULL,
                 FOREIGN KEY (session_id) REFERENCES sessions(session_id) ON DELETE CASCADE
             );
@@ -161,6 +165,15 @@ impl TraceStore {
             );
             ",
         )?;
+        // Forward-compatible migration for existing DBs created before cache token columns
+        let _ = self.conn.execute(
+            "ALTER TABLE session_signals ADD COLUMN total_cache_read_tokens INTEGER NOT NULL DEFAULT 0",
+            [],
+        );
+        let _ = self.conn.execute(
+            "ALTER TABLE session_signals ADD COLUMN total_cache_write_tokens INTEGER NOT NULL DEFAULT 0",
+            [],
+        );
         Ok(())
     }
 
@@ -202,6 +215,15 @@ impl TraceStore {
                 cursor.updated_at,
             ],
         )?;
+        // Forward-compatible migration for existing DBs created before cache token columns
+        let _ = self.conn.execute(
+            "ALTER TABLE session_signals ADD COLUMN total_cache_read_tokens INTEGER NOT NULL DEFAULT 0",
+            [],
+        );
+        let _ = self.conn.execute(
+            "ALTER TABLE session_signals ADD COLUMN total_cache_write_tokens INTEGER NOT NULL DEFAULT 0",
+            [],
+        );
         Ok(())
     }
 
@@ -306,8 +328,8 @@ impl TraceStore {
                 session_id, total_events, user_turns, assistant_turns, tool_calls,
                 tool_errors, compactions, user_corrections, secrets_redacted,
                 has_test_pass, has_test_fail, total_input_tokens, total_output_tokens,
-                total_reasoning_tokens, quality_score
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
+                total_reasoning_tokens, total_cache_read_tokens, total_cache_write_tokens, quality_score
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
             ON CONFLICT(session_id) DO UPDATE SET
                 total_events = excluded.total_events,
                 user_turns = excluded.user_turns,
@@ -322,6 +344,8 @@ impl TraceStore {
                 total_input_tokens = excluded.total_input_tokens,
                 total_output_tokens = excluded.total_output_tokens,
                 total_reasoning_tokens = excluded.total_reasoning_tokens,
+                total_cache_read_tokens = excluded.total_cache_read_tokens,
+                total_cache_write_tokens = excluded.total_cache_write_tokens,
                 quality_score = excluded.quality_score
             ",
             params![
@@ -339,9 +363,20 @@ impl TraceStore {
                 sig.total_input_tokens as i64,
                 sig.total_output_tokens as i64,
                 sig.total_reasoning_tokens as i64,
+                sig.total_cache_read_tokens as i64,
+                sig.total_cache_write_tokens as i64,
                 sig.quality_score as f64,
             ],
         )?;
+        // Forward-compatible migration for existing DBs created before cache token columns
+        let _ = self.conn.execute(
+            "ALTER TABLE session_signals ADD COLUMN total_cache_read_tokens INTEGER NOT NULL DEFAULT 0",
+            [],
+        );
+        let _ = self.conn.execute(
+            "ALTER TABLE session_signals ADD COLUMN total_cache_write_tokens INTEGER NOT NULL DEFAULT 0",
+            [],
+        );
         Ok(())
     }
 
@@ -413,6 +448,15 @@ impl TraceStore {
                 updated_at,
             ],
         )?;
+        // Forward-compatible migration for existing DBs created before cache token columns
+        let _ = self.conn.execute(
+            "ALTER TABLE session_signals ADD COLUMN total_cache_read_tokens INTEGER NOT NULL DEFAULT 0",
+            [],
+        );
+        let _ = self.conn.execute(
+            "ALTER TABLE session_signals ADD COLUMN total_cache_write_tokens INTEGER NOT NULL DEFAULT 0",
+            [],
+        );
         Ok(())
     }
 
@@ -569,6 +613,8 @@ impl TraceStore {
                     total_input_tokens: row.get::<_, i64>(24)? as u64,
                     total_output_tokens: row.get::<_, i64>(25)? as u64,
                     total_reasoning_tokens: row.get::<_, i64>(26)? as u64,
+                    total_cache_read_tokens: 0,
+                    total_cache_write_tokens: 0,
                     quality_score: row.get::<_, f64>(27)? as f32,
                 }),
                 None => None,
@@ -657,6 +703,8 @@ impl TraceStore {
                         total_input_tokens: row.get::<_, i64>(24)? as u64,
                         total_output_tokens: row.get::<_, i64>(25)? as u64,
                         total_reasoning_tokens: row.get::<_, i64>(26)? as u64,
+                        total_cache_read_tokens: 0,
+                        total_cache_write_tokens: 0,
                         quality_score: row.get::<_, f64>(27)? as f32,
                     }),
                     None => None,
@@ -733,17 +781,20 @@ impl TraceStore {
             .conn
             .query_row("SELECT COUNT(*) FROM events", [], |r| r.get::<_, i64>(0))?
             as u64;
-        let (tc, sec, inp, out): (i64, i64, i64, i64) = self.conn.query_row(
+        let (tc, sec, inp, out, cr, cw): (i64, i64, i64, i64, i64, i64) = self.conn.query_row(
             "SELECT COALESCE(SUM(tool_calls),0), COALESCE(SUM(secrets_redacted),0),
-                    COALESCE(SUM(total_input_tokens),0), COALESCE(SUM(total_output_tokens),0)
+                    COALESCE(SUM(total_input_tokens),0), COALESCE(SUM(total_output_tokens),0),
+                    COALESCE(SUM(total_cache_read_tokens),0), COALESCE(SUM(total_cache_write_tokens),0)
              FROM session_signals",
             [],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
         )?;
         stats.total_tool_calls = tc as u64;
         stats.total_secrets_redacted = sec as u64;
         stats.total_input_tokens = inp as u64;
         stats.total_output_tokens = out as u64;
+        stats.total_cache_read_tokens = cr as u64;
+        stats.total_cache_write_tokens = cw as u64;
 
         {
             let mut stmt = self.conn.prepare(

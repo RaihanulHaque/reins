@@ -436,6 +436,7 @@ const state = {
 const fmtNum = (n) => Number(n || 0).toLocaleString();
 const fmtCompact = (n) => {
   n = Number(n || 0);
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
   if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
   if (n >= 1e3) return (n / 1e3).toFixed(1) + 'k';
   return String(n);
@@ -497,8 +498,10 @@ async function loadStats() {
   document.getElementById('kpiEvents').textContent = fmtNum(s.total_events);
   document.getElementById('kpiTools').textContent = fmtNum(s.total_tool_calls);
   document.getElementById('kpiSecrets').textContent = fmtNum(s.total_secrets_redacted);
-  document.getElementById('kpiTokens').textContent = fmtCompact(s.total_input_tokens + s.total_output_tokens);
-  document.getElementById('kpiTokenSplit').textContent = `${fmtCompact(s.total_input_tokens)} in / ${fmtCompact(s.total_output_tokens)} out`;
+  const cached = (s.total_cache_read_tokens || 0) + (s.total_cache_write_tokens || 0);
+  const grandTotal = (s.total_input_tokens || 0) + cached + (s.total_output_tokens || 0);
+  document.getElementById('kpiTokens').textContent = fmtCompact(grandTotal);
+  document.getElementById('kpiTokenSplit').textContent = `${fmtCompact(s.total_input_tokens)} in · ${fmtCompact(cached)} cached · ${fmtCompact(s.total_output_tokens)} out`;
 
   renderBars('barsHarness', s.by_harness.map(([h, cnt]) => ({
     label: h, val: cnt,

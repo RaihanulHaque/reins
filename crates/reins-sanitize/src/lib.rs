@@ -199,6 +199,8 @@ pub fn score_session(
             sig.total_input_tokens += u.input_tokens;
             sig.total_output_tokens += u.output_tokens;
             sig.total_reasoning_tokens += u.reasoning_tokens;
+            sig.total_cache_read_tokens += u.cache_read_tokens;
+            sig.total_cache_write_tokens += u.cache_write_tokens;
         }
         match &ev.payload {
             EventPayload::User { content } => {
